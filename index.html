@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <link rel="manifest" href="manifest.json">
+    <title>Solo Test</title>
+    <style>
+        /* CSS kodların burada devam edecek... */
+    <meta charset="UTF-8">
+    <title>Solo Test</title>
+    <style>
+        body { background-color: #000000; color: black; text-align: center; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 20px; }
+        .menu-list { display: flex; flex-direction: column; align-items: center; gap: 15px; }
+        
+        .lvl-btn { 
+            display: flex; align-items: center; gap: 20px; padding: 12px 20px; 
+            background: #34495e; border: 2px solid #3498db; border-radius: 12px; 
+            width: 300px; cursor: pointer; transition: 0.3s; text-transform: uppercase; font-weight: bold;
+        }
+        .lvl-btn:hover { background: #2980b9; transform: scale(1.05); }
+
+        .mini-board { display: grid; grid-template-columns: repeat(7, 4px); gap: 1px; }
+        .dot { width: 4px; height: 4px; background: #7f8c8d; border-radius: 50%; }
+        .dot.active { background: #e67e22; }
+
+        .hidden { display: none; }
+        h1 { text-transform: uppercase; }
+        .grid { display: grid; grid-template-columns: repeat(7, 45px); gap: 6px; justify-content: center; margin: 20px 0; }
+        .cell { width: 45px; height: 45px; border-radius: 50%; background-color: #34495e; cursor: pointer; border: 2px solid #5d6d7e; }
+        .invalid { background-color: transparent; border: none; cursor: default; }
+        .occupied { background-color: #e67e22; box-shadow: inset 0 0 10px rgba(0,0,0,0.5); }
+        .selected { border: 3px solid #f1c40f; transform: scale(1.1); }
+        
+        #rank-display { font-size: 2.5em; color: #f1c40f; font-weight: bold; text-shadow: 2px 2px 4px #000; min-height: 50px; text-transform: uppercase; }
+        #game-over-text { font-size: 2em; color: #e74c3c; font-weight: bold; margin-bottom: 10px; }
+        
+        .action-btn { 
+            padding: 12px 25px; cursor: pointer; border: none; border-radius: 8px; 
+            font-weight: bold; color: white; font-size: 1em; transition: 0.3s;
+            display: flex; align-items: center; gap: 8px;
+        }
+        #undo-btn { background-color: #e67e22; }
+        #undo-btn:disabled { background-color: #7f8c8d; cursor: not-allowed; }
+        #menu-btn { background-color: #27ae60; }
+        .action-btn:hover:not(:disabled) { opacity: 0.8; }
+        
+        .controls { display: flex; gap: 20px; justify-content: center; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <div id="menu">
+        <h1>SOLO TEST</h1>
+        <div id="level-buttons" class="menu-list"></div>
+    </div>
+
+    <div id="game-screen" class="hidden">
+        <h1 id="title"></h1>
+        <div id="rank-display"></div>
+        <div class="grid" id="grid"></div>
+        
+        <div id="game-over-text" class="hidden">OYUN BİTTİ</div>
+        
+        <div class="controls">
+            <button id="undo-btn" class="action-btn" onclick="undoMove()"><span>⟲</span> GERİ AL</button>
+            <button id="menu-btn" class="action-btn" onclick="showMenu()"><span>⌂</span> MENÜYE DÖN</button>
+        </div>
+    </div>
+
+    <script>
+        const names = ["ÇIRAK", "ASKER", "TUĞGENERAL", "STRATEJİST", "FATİH", "VEZİR", "PADİŞAH", "MİMAR"];
+        const layouts = [
+            [[null,null,1,1,1,null,null],[null,null,1,1,1,null,null],[1,1,1,1,1,1,1],[1,1,1,0,1,1,1],[1,1,1,1,1,1,1],[null,null,1,1,1,null,null],[null,null,1,1,1,null,null]],
+            [[null,null,1,1,1,null,null],[null,null,1,1,1,null,null],[1,1,1,1,1,1,1],[1,0,1,1,1,0,1],[1,1,1,1,1,1,1],[null,null,1,1,1,null,null],[null,null,1,1,1,null,null]],
+            [[null,null,0,1,0,null,null],[null,null,1,1,1,null,null],[1,1,1,1,1,1,1],[1,1,1,1,1,1,1],[1,1,1,1,1,1,1],[null,null,1,1,1,null,null],[null,null,0,1,0,null,null]],
+            [[null,null,1,1,1,null,null],[null,null,1,0,1,null,null],[1,1,1,1,1,1,1],[1,0,1,1,1,0,1],[1,1,1,1,1,1,1],[null,null,1,0,1,null,null],[null,null,1,1,1,null,null]],
+            [[null,null,1,1,1,null,null],[null,null,1,1,1,null,null],[1,1,0,1,0,1,1],[1,1,1,0,1,1,1],[1,1,0,1,0,1,1],[null,null,1,1,1,null,null],[null,null,1,1,1,null,null]],
+            [[null,null,0,1,0,null,null],[null,null,0,1,0,null,null],[1,1,1,1,1,1,1],[1,1,1,0,1,1,1],[1,1,1,1,1,1,1],[null,null,0,1,0,null,null],[null,null,0,1,0,null,null]],
+            [[null,null,1,0,1,null,null],[null,null,0,1,0,null,null],[1,1,1,0,1,1,1],[0,1,0,1,0,1,0],[1,1,1,0,1,1,1],[null,null,0,1,0,null,null],[null,null,1,0,1,null,null]],
+            [[null,null,1,0,1,null,null],[null,null,0,0,0,null,null],[1,0,1,1,1,0,1],[1,0,1,0,1,0,1],[1,0,1,1,1,0,1],[null,null,0,0,0,null,null],[null,null,1,0,1,null,null]]
+        ];
+
+        let board = [], selected = null, history = [];
+
+        function getRankText(count) {
+            const ranks = {
+                1: "EFSAAAAANE",
+                2: "KIRAL",
+                3: "ZİRVE",
+                4: "KOMUTAN",
+                5: "BİLGE",
+                6: "TÜCCAR",
+                7: "ASKER",
+                8: "ÇIRAK"
+            };
+            return ranks[count] || "GÖNÜLLÜ";
+        }
+
+        function initMenu() {
+            const btnContainer = document.getElementById('level-buttons');
+            btnContainer.innerHTML = '';
+            names.forEach((name, idx) => {
+                let btn = document.createElement('div');
+                btn.className = 'lvl-btn';
+                btn.onclick = () => startGame(idx);
+                let mini = document.createElement('div');
+                mini.className = 'mini-board';
+                layouts[idx].flat().forEach(cell => {
+                    let d = document.createElement('div');
+                    d.className = 'dot' + (cell === 1 ? ' active' : '');
+                    mini.appendChild(d);
+                });
+                btn.innerHTML = `<div class="mini-board">${mini.innerHTML}</div><span>${name}</span>`;
+                btnContainer.appendChild(btn);
+            });
+        }
+
+        function startGame(idx) {
+            history = [];
+            document.getElementById('menu').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            document.getElementById('rank-display').innerText = "";
+            document.getElementById('game-over-text').classList.add('hidden');
+            document.getElementById('undo-btn').disabled = true;
+            document.getElementById('title').innerText = names[idx];
+            board = JSON.parse(JSON.stringify(layouts[idx]));
+            render();
+        }
+
+        function render() {
+            const grid = document.getElementById('grid');
+            grid.innerHTML = '';
+            board.forEach((row, r) => row.forEach((val, c) => {
+                let div = document.createElement('div');
+                div.className = 'cell' + (val === null ? ' invalid' : (val === 1 ? ' occupied' : ''));
+                if (selected && selected.r == r && selected.c == c) div.classList.add('selected');
+                div.onclick = () => play(r, c);
+                grid.appendChild(div);
+            }));
+        }
+
+        function play(r, c) {
+            if (selected) {
+                let dr = r - selected.r, dc = c - selected.c;
+                if (board[r][c] === 0 && ((Math.abs(dr) === 2 && dc === 0) || (dr === 0 && Math.abs(dc) === 2))) {
+                    let midR = selected.r + dr/2, midC = selected.c + dc/2;
+                    if (board[midR][midC] === 1) {
+                        history.push(JSON.parse(JSON.stringify(board)));
+                        board[selected.r][selected.c] = 0; board[midR][midC] = 0; board[r][c] = 1;
+                        selected = null; render();
+                        document.getElementById('undo-btn').disabled = false;
+                        if (checkGameOver()) {
+                            let remaining = board.flat().filter(cell => cell === 1).length;
+                            document.getElementById('game-over-text').classList.remove('hidden');
+                            document.getElementById('rank-display').innerText = getRankText(remaining);
+                            document.getElementById('undo-btn').disabled = true;
+                        }
+                        return;
+                    }
+                }
+                selected = null; render();
+            } else if (board[r][c] === 1) {
+                selected = {r, c}; render();
+            }
+        }
+
+        function undoMove() {
+            if (history.length > 0) {
+                board = history.pop();
+                render();
+                if (history.length === 0) document.getElementById('undo-btn').disabled = true;
+            }
+        }
+
+        function checkGameOver() {
+            for (let r = 0; r < 7; r++) {
+                for (let c = 0; c < 7; c++) {
+                    if (board[r][c] === 1) {
+                        const dirs = [[0,1], [0,-1], [1,0], [-1,0]];
+                        for (let [dr, dc] of dirs) {
+                            let r2 = r + dr * 2, c2 = c + dc * 2, midR = r + dr, midC = c + dc;
+                            if (r2 >= 0 && r2 < 7 && c2 >= 0 && c2 < 7 && board[r2][c2] === 0 && board[midR][midC] === 1) return false;
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+
+        function showMenu() {
+            document.getElementById('menu').classList.remove('hidden');
+            document.getElementById('game-screen').classList.add('hidden');
+        }
+
+        initMenu();
+    </script>
+</body>
+</html>
